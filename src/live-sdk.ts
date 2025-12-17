@@ -207,9 +207,24 @@ export function createLiveSDK<
    * useLive - Real-time subscription hook (lazy connection)
    * Connection ilk useLive çağrısında açılır
    * 
+   * Loading semantiği:
+   * - initialLoading: sadece ilk subscribe (data yok)
+   * - isUpdating: query değişti, yeni snapshot bekleniyor (data var)
+   * 
    * @template TModels - LiveModels contract
    * @template K - Resource key
    * @template F - Selected fields array
+   * 
+   * @example
+   * ```typescript
+   * const { data, initialLoading, isUpdating } = useLive(q);
+   * 
+   * // sadece ilk yükleme
+   * if (initialLoading) return <Spinner />;
+   * 
+   * // soft update
+   * <Table dimmed={isUpdating} />
+   * ```
    */
   function useLive<
     K extends keyof TModels,
@@ -218,21 +233,33 @@ export function createLiveSDK<
     query: QueryBuilder<TModels, K, F, any>
   ): {
     data: InferResult<TModels, K, F>[];
-    loading: boolean;
+    initialLoading: boolean;
+    isUpdating: boolean;
     error: Error | null;
   } {
     const spec = query._spec;
     const specHash = useMemo(() => hashSpec(spec), [spec]);
 
     const [data, setData] = useState<InferResult<TModels, K, F>[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [initialLoading, setInitialLoading] = useState(true);
+    const [isUpdating, setIsUpdating] = useState(false);
     const [error, setError] = useState<Error | null>(null);
 
     useEffect(() => {
       let subscriptionId: string | null = null;
       let mounted = true;
+      const isFirstMount = data.length === 0;
 
-      setLoading(true);
+      // İlk mount / ilk subscribe
+      if (isFirstMount) {
+        setInitialLoading(true);
+        setIsUpdating(false);
+      } else {
+        // Query değişti, data var
+        setIsUpdating(true);
+        setInitialLoading(false);
+      }
+
       setError(null);
 
       const handleMessage = (event: MessageEvent) => {
@@ -242,8 +269,11 @@ export function createLiveSDK<
             msg.type === "live-query.update" &&
             msg.payload.subscriptionId === subscriptionId
           ) {
-            setData(msg.payload.data || []);
-            setLoading(false);
+            if (mounted) {
+              setData(msg.payload.data || []);
+              setInitialLoading(false);
+              setIsUpdating(false);
+            }
           }
         } catch {}
       };
@@ -258,12 +288,14 @@ export function createLiveSDK<
           if (mounted) {
             subscriptionId = res.subscriptionId;
             setData(res.data || []);
-            setLoading(false);
+            setInitialLoading(false);
+            setIsUpdating(false);
           }
         } catch (e) {
           if (mounted) {
             setError(e as Error);
-            setLoading(false);
+            setInitialLoading(false);
+            setIsUpdating(false);
           }
         }
       })();
@@ -277,7 +309,7 @@ export function createLiveSDK<
       };
     }, [specHash]);
 
-    return { data, loading, error };
+    return { data, initialLoading, isUpdating, error };
   }
 
   /**

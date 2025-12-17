@@ -96,28 +96,57 @@ export function createLiveSDK(config) {
      * useLive - Real-time subscription hook (lazy connection)
      * Connection ilk useLive çağrısında açılır
      *
+     * Loading semantiği:
+     * - initialLoading: sadece ilk subscribe (data yok)
+     * - isUpdating: query değişti, yeni snapshot bekleniyor (data var)
+     *
      * @template TModels - LiveModels contract
      * @template K - Resource key
      * @template F - Selected fields array
+     *
+     * @example
+     * ```typescript
+     * const { data, initialLoading, isUpdating } = useLive(q);
+     *
+     * // sadece ilk yükleme
+     * if (initialLoading) return <Spinner />;
+     *
+     * // soft update
+     * <Table dimmed={isUpdating} />
+     * ```
      */
     function useLive(query) {
         const spec = query._spec;
         const specHash = useMemo(() => hashSpec(spec), [spec]);
         const [data, setData] = useState([]);
-        const [loading, setLoading] = useState(true);
+        const [initialLoading, setInitialLoading] = useState(true);
+        const [isUpdating, setIsUpdating] = useState(false);
         const [error, setError] = useState(null);
         useEffect(() => {
             let subscriptionId = null;
             let mounted = true;
-            setLoading(true);
+            const isFirstMount = data.length === 0;
+            // İlk mount / ilk subscribe
+            if (isFirstMount) {
+                setInitialLoading(true);
+                setIsUpdating(false);
+            }
+            else {
+                // Query değişti, data var
+                setIsUpdating(true);
+                setInitialLoading(false);
+            }
             setError(null);
             const handleMessage = (event) => {
                 try {
                     const msg = JSON.parse(event.data);
                     if (msg.type === "live-query.update" &&
                         msg.payload.subscriptionId === subscriptionId) {
-                        setData(msg.payload.data || []);
-                        setLoading(false);
+                        if (mounted) {
+                            setData(msg.payload.data || []);
+                            setInitialLoading(false);
+                            setIsUpdating(false);
+                        }
                     }
                 }
                 catch { }
@@ -131,13 +160,15 @@ export function createLiveSDK(config) {
                     if (mounted) {
                         subscriptionId = res.subscriptionId;
                         setData(res.data || []);
-                        setLoading(false);
+                        setInitialLoading(false);
+                        setIsUpdating(false);
                     }
                 }
                 catch (e) {
                     if (mounted) {
                         setError(e);
-                        setLoading(false);
+                        setInitialLoading(false);
+                        setIsUpdating(false);
                     }
                 }
             })();
@@ -149,7 +180,7 @@ export function createLiveSDK(config) {
                 }
             };
         }, [specHash]);
-        return { data, loading, error };
+        return { data, initialLoading, isUpdating, error };
     }
     /**
      * useFetch - One-shot fetch hook (no connection)

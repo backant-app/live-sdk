@@ -70,7 +70,8 @@ export declare function createLiveSDK<TModels extends Record<string, {
     defineQuery: <K extends keyof TModels>(resource: K, filters?: Partial<TModels[K]["filters"]>) => QueryBuilder<TModels, K, null, null>;
     useLive: <K extends keyof TModels, F extends readonly TModels[K]["fields"][] | null = null>(query: QueryBuilder<TModels, K, F, any>) => {
         data: InferResult<TModels, K, F>[];
-        loading: boolean;
+        initialLoading: boolean;
+        isUpdating: boolean;
         error: Error | null;
     };
     useFetch: <K extends keyof TModels, F extends readonly TModels[K]["fields"][] | null = null>(query: QueryBuilder<TModels, K, F, any>) => {
