@@ -117,23 +117,47 @@ export function createLiveSDK(config) {
      */
     function useLive(query) {
         const spec = query._spec;
-        const specHash = useMemo(() => hashSpec(spec), [spec]);
+        const specHash = useMemo(() => {
+            const hash = hashSpec(spec);
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:241', message: 'useLive specHash computed', data: { specHash: hash, spec: JSON.stringify(spec) }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'B' }) }).catch(() => { });
+            // #endregion
+            return hash;
+        }, [spec]);
         const [data, setData] = useState([]);
         const [initialLoading, setInitialLoading] = useState(true);
         const [isUpdating, setIsUpdating] = useState(false);
         const [error, setError] = useState(null);
         useEffect(() => {
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:248', message: 'useLive useEffect entry', data: { specHash, dataLength: data.length, isUpdating }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A' }) }).catch(() => { });
+            // #endregion
             let subscriptionId = null;
             let mounted = true;
             const isFirstMount = data.length === 0;
+            // #region agent log
+            fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:251', message: 'isFirstMount check', data: { isFirstMount, dataLength: data.length }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'C' }) }).catch(() => { });
+            // #endregion
             // İlk mount / ilk subscribe
             if (isFirstMount) {
+                // #region agent log
+                fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:255', message: 'isFirstMount=true branch', data: {}, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'C' }) }).catch(() => { });
+                // #endregion
                 setInitialLoading(true);
                 setIsUpdating(false);
+                // #region agent log
+                fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:256', message: 'setIsUpdating(false) called', data: {}, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'E' }) }).catch(() => { });
+                // #endregion
             }
             else {
+                // #region agent log
+                fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:259', message: 'isFirstMount=false branch', data: {}, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'C' }) }).catch(() => { });
+                // #endregion
                 // Query değişti, data var
                 setIsUpdating(true);
+                // #region agent log
+                fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:260', message: 'setIsUpdating(true) called', data: {}, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'E' }) }).catch(() => { });
+                // #endregion
                 setInitialLoading(false);
             }
             setError(null);
@@ -146,6 +170,9 @@ export function createLiveSDK(config) {
                             setData(msg.payload.data || []);
                             setInitialLoading(false);
                             setIsUpdating(false);
+                            // #region agent log
+                            fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:275', message: 'handleMessage setIsUpdating(false)', data: {}, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'D' }) }).catch(() => { });
+                            // #endregion
                         }
                     }
                 }
@@ -162,6 +189,9 @@ export function createLiveSDK(config) {
                         setData(res.data || []);
                         setInitialLoading(false);
                         setIsUpdating(false);
+                        // #region agent log
+                        fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:292', message: 'subscribeLiveQuery setIsUpdating(false)', data: {}, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'D' }) }).catch(() => { });
+                        // #endregion
                     }
                 }
                 catch (e) {
@@ -180,6 +210,9 @@ export function createLiveSDK(config) {
                 }
             };
         }, [specHash]);
+        // #region agent log
+        fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:312', message: 'useLive return', data: { isUpdating, dataLength: data.length, initialLoading }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A' }) }).catch(() => { });
+        // #endregion
         return { data, initialLoading, isUpdating, error };
     }
     /**
