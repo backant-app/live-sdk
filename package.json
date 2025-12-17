@@ -10,7 +10,8 @@
   ],
   "scripts": {
     "build": "npx tsc -p tsconfig.json",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "postinstall": "npm run build"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
