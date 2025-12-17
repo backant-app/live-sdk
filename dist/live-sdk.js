@@ -200,7 +200,8 @@ export function createLiveSDK(config) {
             let mounted = true;
             setLoading(true);
             setError(null);
-            client.fetchOnce(spec)
+            client
+                .fetchOnce(spec)
                 .then((res) => {
                 if (mounted) {
                     setData(res.data || []);
