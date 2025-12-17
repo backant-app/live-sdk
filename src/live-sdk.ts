@@ -1,9 +1,9 @@
 /**
  * Live SDK Factory
- * 
+ *
  * Generic, type-safe, immutable query builder
  * Result typing zorunlu - seçilen field'lar doğrudan data tipine yansır
- * 
+ *
  * Config parametreleri factory'den gelir
  */
 
@@ -24,7 +24,7 @@ export interface LiveSDKConfig {
 
 /**
  * InferResult - Seçilen field'lardan result type türetir
- * 
+ *
  * @template TModels - LiveModels contract
  * @template K - Resource key
  * @template F - Selected fields array (null if no fields selected)
@@ -33,24 +33,23 @@ type InferResult<
   TModels extends Record<string, { fields: any; __result: any }>,
   K extends keyof TModels,
   F extends readonly TModels[K]["fields"][] | null = null
-> =
-  F extends readonly (infer Field)[]
-    ? Pick<
-        TModels[K]["__result"],
-        Extract<Field, keyof TModels[K]["__result"]>
-      >
-    : TModels[K]["__result"];
+> = F extends readonly (infer Field)[]
+  ? Pick<TModels[K]["__result"], Extract<Field, keyof TModels[K]["__result"]>>
+  : TModels[K]["__result"];
 
 /**
  * QueryBuilder - Immutable query builder with generic state
- * 
+ *
  * @template TModels - LiveModels contract
  * @template K - Resource key
  * @template SelectedFields - Selected fields array (null if no fields selected)
  * @template Limit - Limit value (null if not set)
  */
 type QueryBuilder<
-  TModels extends Record<string, { fields: any; filters?: any; orderBy: any; __result: any }>,
+  TModels extends Record<
+    string,
+    { fields: any; filters?: any; orderBy: any; __result: any }
+  >,
   K extends keyof TModels,
   SelectedFields extends readonly TModels[K]["fields"][] | null = null,
   Limit extends number | null = null
@@ -59,9 +58,7 @@ type QueryBuilder<
    * Type-safe fields selection
    * Sadece LiveModels[K]["fields"] union'ından field'lar kabul eder
    */
-  fields: <
-    F extends readonly TModels[K]["fields"][]
-  >(
+  fields: <F extends readonly TModels[K]["fields"][]>(
     fields: F
   ) => QueryBuilder<TModels, K, F, Limit>;
 
@@ -122,10 +119,11 @@ function hashSpec(spec: QuerySpec): string {
 // ============================================================================
 
 export function createLiveSDK<
-  TModels extends Record<string, { fields: any; filters?: any; orderBy: any; __result: any }>
->(
-  config: LiveSDKConfig
-) {
+  TModels extends Record<
+    string,
+    { fields: any; filters?: any; orderBy: any; __result: any }
+  >
+>(config: LiveSDKConfig) {
   // Initialize connection and client with config
   const connection = createConnection(config);
   const client = createClient({
@@ -142,9 +140,7 @@ export function createLiveSDK<
     TK extends keyof TModels,
     TF extends readonly TModels[TK]["fields"][] | null = null,
     TL extends number | null = null
-  >(
-    spec: QuerySpec
-  ): QueryBuilder<TModels, TK, TF, TL> {
+  >(spec: QuerySpec): QueryBuilder<TModels, TK, TF, TL> {
     return {
       _spec: spec,
 
@@ -187,7 +183,7 @@ export function createLiveSDK<
 
   /**
    * defineQuery - Type-safe query builder
-   * 
+   *
    * @param resource - Resource key (type-safe: keyof TModels)
    * @param filters - Filters (type-safe: Partial<TModels[K]["filters"]>)
    */
@@ -206,22 +202,22 @@ export function createLiveSDK<
   /**
    * useLive - Real-time subscription hook (lazy connection)
    * Connection ilk useLive çağrısında açılır
-   * 
+   *
    * Loading semantiği:
    * - initialLoading: sadece ilk subscribe (data yok)
    * - isUpdating: query değişti, yeni snapshot bekleniyor (data var)
-   * 
+   *
    * @template TModels - LiveModels contract
    * @template K - Resource key
    * @template F - Selected fields array
-   * 
+   *
    * @example
    * ```typescript
    * const { data, initialLoading, isUpdating } = useLive(q);
-   * 
+   *
    * // sadece ilk yükleme
    * if (initialLoading) return <Spinner />;
-   * 
+   *
    * // soft update
    * <Table dimmed={isUpdating} />
    * ```
@@ -315,7 +311,7 @@ export function createLiveSDK<
   /**
    * useFetch - One-shot fetch hook (no connection)
    * Connection açmaz
-   * 
+   *
    * @template TModels - LiveModels contract
    * @template K - Resource key
    * @template F - Selected fields array
@@ -343,7 +339,8 @@ export function createLiveSDK<
       setLoading(true);
       setError(null);
 
-      client.fetchOnce(spec)
+      client
+        .fetchOnce(spec)
         .then((res) => {
           if (mounted) {
             setData(res.data || []);
@@ -368,7 +365,7 @@ export function createLiveSDK<
   /**
    * fetchQuery - One-shot fetch function (no connection)
    * Connection açmaz
-   * 
+   *
    * @template TModels - LiveModels contract
    * @template K - Resource key
    * @template F - Selected fields array
@@ -391,4 +388,3 @@ export function createLiveSDK<
     fetchQuery,
   };
 }
-
