@@ -1,0 +1,210 @@
+/**
+ * Live SDK Factory
+ *
+ * Generic, type-safe, immutable query builder
+ * Result typing zorunlu - seçilen field'lar doğrudan data tipine yansır
+ *
+ * Config parametreleri factory'den gelir
+ */
+import { useEffect, useMemo, useState } from "react";
+import { createConnection } from "./connection";
+import { createClient } from "./client";
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+/**
+ * Deep canonical hash for spec comparison
+ */
+function hashSpec(spec) {
+    const canonicalize = (obj) => {
+        if (obj === null || typeof obj !== "object") {
+            return obj;
+        }
+        if (Array.isArray(obj)) {
+            return obj.map(canonicalize);
+        }
+        const sorted = {};
+        Object.keys(obj)
+            .sort()
+            .forEach((key) => {
+            sorted[key] = canonicalize(obj[key]);
+        });
+        return sorted;
+    };
+    return JSON.stringify(canonicalize(spec));
+}
+// ============================================================================
+// SDK FACTORY
+// ============================================================================
+export function createLiveSDK(config) {
+    // Initialize connection and client with config
+    const connection = createConnection(config);
+    const client = createClient({
+        ...config,
+        getClientId: connection.getClientId,
+    });
+    /**
+     * makeBuilder - Immutable builder factory
+     * Her method yeni builder üretir, spread YOK
+     * Generic state (SelectedFields, Limit) korunur
+     */
+    function makeBuilder(spec) {
+        return {
+            _spec: spec,
+            fields: (fields) => {
+                return makeBuilder({
+                    ...spec,
+                    fields: [...fields],
+                });
+            },
+            orderBy: (field, direction) => {
+                return makeBuilder({
+                    ...spec,
+                    orderBy: { ...(spec.orderBy || {}), [field]: direction },
+                });
+            },
+            limit: (n) => {
+                // Note: maxLimit is enforced at compile-time via TypeScript types
+                // Runtime validation is handled by the backend
+                return makeBuilder({
+                    ...spec,
+                    limit: n,
+                });
+            },
+            offset: (n) => {
+                return makeBuilder({
+                    ...spec,
+                    offset: n,
+                });
+            },
+        };
+    }
+    /**
+     * defineQuery - Type-safe query builder
+     *
+     * @param resource - Resource key (type-safe: keyof TModels)
+     * @param filters - Filters (type-safe: Partial<TModels[K]["filters"]>)
+     */
+    function defineQuery(resource, filters) {
+        const spec = {
+            resource: resource,
+            filters: filters,
+        };
+        return makeBuilder(spec);
+    }
+    /**
+     * useLive - Real-time subscription hook (lazy connection)
+     * Connection ilk useLive çağrısında açılır
+     *
+     * @template TModels - LiveModels contract
+     * @template K - Resource key
+     * @template F - Selected fields array
+     */
+    function useLive(query) {
+        const spec = query._spec;
+        const specHash = useMemo(() => hashSpec(spec), [spec]);
+        const [data, setData] = useState([]);
+        const [loading, setLoading] = useState(true);
+        const [error, setError] = useState(null);
+        useEffect(() => {
+            let subscriptionId = null;
+            let mounted = true;
+            setLoading(true);
+            setError(null);
+            const handleMessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    if (msg.type === "live-query.update" &&
+                        msg.payload.subscriptionId === subscriptionId) {
+                        setData(msg.payload.data || []);
+                        setLoading(false);
+                    }
+                }
+                catch { }
+            };
+            connection.addMessageHandler(handleMessage);
+            // Lazy connection: connect() is called here
+            (async () => {
+                try {
+                    await connection.connect();
+                    const res = await client.subscribeLiveQuery(spec);
+                    if (mounted) {
+                        subscriptionId = res.subscriptionId;
+                        setData(res.data || []);
+                        setLoading(false);
+                    }
+                }
+                catch (e) {
+                    if (mounted) {
+                        setError(e);
+                        setLoading(false);
+                    }
+                }
+            })();
+            return () => {
+                mounted = false;
+                connection.removeMessageHandler(handleMessage);
+                if (subscriptionId) {
+                    client.unsubscribeLiveQuery(subscriptionId).catch(() => { });
+                }
+            };
+        }, [specHash]);
+        return { data, loading, error };
+    }
+    /**
+     * useFetch - One-shot fetch hook (no connection)
+     * Connection açmaz
+     *
+     * @template TModels - LiveModels contract
+     * @template K - Resource key
+     * @template F - Selected fields array
+     */
+    function useFetch(query) {
+        const spec = query._spec;
+        const specHash = useMemo(() => hashSpec(spec), [spec]);
+        const [data, setData] = useState([]);
+        const [loading, setLoading] = useState(true);
+        const [error, setError] = useState(null);
+        useEffect(() => {
+            let mounted = true;
+            setLoading(true);
+            setError(null);
+            client.fetchOnce(spec)
+                .then((res) => {
+                if (mounted) {
+                    setData(res.data || []);
+                    setLoading(false);
+                }
+            })
+                .catch((e) => {
+                if (mounted) {
+                    setError(e);
+                    setLoading(false);
+                }
+            });
+            return () => {
+                mounted = false;
+            };
+        }, [specHash]);
+        return { data, loading, error };
+    }
+    /**
+     * fetchQuery - One-shot fetch function (no connection)
+     * Connection açmaz
+     *
+     * @template TModels - LiveModels contract
+     * @template K - Resource key
+     * @template F - Selected fields array
+     */
+    async function fetchQuery(query) {
+        const spec = query._spec;
+        const res = await client.fetchOnce(spec);
+        return res.data || [];
+    }
+    return {
+        defineQuery,
+        useLive,
+        useFetch,
+        fetchQuery,
+    };
+}
