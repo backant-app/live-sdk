@@ -130,7 +130,7 @@ export function createLiveSDK(config) {
         const [error, setError] = useState(null);
         useEffect(() => {
             // #region agent log
-            fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:248', message: 'useLive useEffect entry', data: { specHash, dataLength: data.length, isUpdating }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A' }) }).catch(() => { });
+            fetch('http://127.0.0.1:7243/ingest/82dfbb77-c1d6-450f-a94e-5ed33e4156a2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ location: 'live-sdk.ts:254', message: 'useLive useEffect entry', data: { specHash, dataLength: data.length, isUpdating, isUpdatingType: typeof isUpdating }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A' }) }).catch((err) => console.error('[live-sdk] Log fetch error:', err));
             // #endregion
             let subscriptionId = null;
             let mounted = true;
