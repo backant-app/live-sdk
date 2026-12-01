@@ -14,6 +14,8 @@ export interface ClientConfig {
     serverId: string;
     env?: string;
     getClientId: () => string | null;
+    authToken?: string | (() => string | null | undefined);
+    organizationId?: string | (() => string | null | undefined);
 }
 export declare function createClient(config: ClientConfig): {
     subscribeLiveQuery: (spec: QuerySpec) => Promise<SubscribeResponse>;

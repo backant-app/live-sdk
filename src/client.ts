@@ -16,6 +16,33 @@ export interface ClientConfig {
   serverId: string;
   env?: string;
   getClientId: () => string | null;
+  authToken?: string | (() => string | null | undefined);
+  organizationId?: string | (() => string | null | undefined);
+}
+
+function resolveHeaderValue(
+  value?: string | (() => string | null | undefined)
+): string | undefined {
+  if (typeof value === "function") {
+    const resolved = value();
+    return resolved && resolved.trim() ? resolved.trim() : undefined;
+  }
+  return value && value.trim() ? value.trim() : undefined;
+}
+
+function buildAuthHeaders(config: ClientConfig): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const authToken = resolveHeaderValue(config.authToken);
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+  const organizationId = resolveHeaderValue(config.organizationId);
+  if (organizationId) {
+    headers["x-organization-id"] = organizationId;
+  }
+  return headers;
 }
 
 export function createClient(config: ClientConfig) {
@@ -39,9 +66,7 @@ export function createClient(config: ClientConfig) {
 
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: buildAuthHeaders(config),
       body: JSON.stringify({
         connectionId,
         resource: spec.resource,
@@ -79,8 +104,13 @@ export function createClient(config: ClientConfig) {
       serverId
     )}&env=${encodeURIComponent(env)}`;
 
-    const response = await fetch(url, {
+    const connectionId = getClientId();
+    const deleteUrl = connectionId
+      ? `${url}&connectionId=${encodeURIComponent(connectionId)}`
+      : url;
+    const response = await fetch(deleteUrl, {
       method: "DELETE",
+      headers: buildAuthHeaders(config),
     });
 
     if (!response.ok && response.status !== 404) {
@@ -104,9 +134,7 @@ export function createClient(config: ClientConfig) {
 
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: buildAuthHeaders(config),
       body: JSON.stringify({
         resource: spec.resource,
         filters: spec.filters,
@@ -152,9 +180,7 @@ export function createClient(config: ClientConfig) {
 
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: buildAuthHeaders(config),
       body: JSON.stringify({
         connectionId,
         resource: payload.resource,

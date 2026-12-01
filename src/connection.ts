@@ -12,6 +12,18 @@ export interface ConnectionConfig {
   baseUrl: string;
   serverId: string;
   env?: string;
+  authToken?: string | (() => string | null | undefined);
+  organizationId?: string | (() => string | null | undefined);
+}
+
+function resolveHeaderValue(
+  value?: string | (() => string | null | undefined)
+): string | undefined {
+  if (typeof value === "function") {
+    const resolved = value();
+    return resolved && resolved.trim() ? resolved.trim() : undefined;
+  }
+  return value && value.trim() ? value.trim() : undefined;
 }
 
 export function createConnection(config: ConnectionConfig) {
@@ -42,12 +54,16 @@ export function createConnection(config: ConnectionConfig) {
       eventSource.close();
     }
 
-    const url = `${baseUrl}/realtime?serverId=${encodeURIComponent(
-      serverId
-    )}&env=${encodeURIComponent(env)}`;
+    const url = new URL(`${baseUrl}/realtime`);
+    url.searchParams.set("serverId", serverId);
+    url.searchParams.set("env", env);
+    const authToken = resolveHeaderValue(config.authToken);
+    if (authToken) {
+      url.searchParams.set("token", authToken);
+    }
 
     connectPromise = new Promise((resolve, reject) => {
-      eventSource = new EventSource(url);
+      eventSource = new EventSource(url.toString());
 
       eventSource.onopen = () => {
         console.log("[Live] SSE connection opened");

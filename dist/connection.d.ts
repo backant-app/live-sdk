@@ -11,6 +11,8 @@ export interface ConnectionConfig {
     baseUrl: string;
     serverId: string;
     env?: string;
+    authToken?: string | (() => string | null | undefined);
+    organizationId?: string | (() => string | null | undefined);
 }
 export declare function createConnection(config: ConnectionConfig): {
     connect: () => Promise<void>;

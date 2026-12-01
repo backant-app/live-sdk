@@ -8,6 +8,27 @@
  *
  * Config parametreleri factory'den gelir
  */
+function resolveHeaderValue(value) {
+    if (typeof value === "function") {
+        const resolved = value();
+        return resolved && resolved.trim() ? resolved.trim() : undefined;
+    }
+    return value && value.trim() ? value.trim() : undefined;
+}
+function buildAuthHeaders(config) {
+    const headers = {
+        "Content-Type": "application/json",
+    };
+    const authToken = resolveHeaderValue(config.authToken);
+    if (authToken) {
+        headers.Authorization = `Bearer ${authToken}`;
+    }
+    const organizationId = resolveHeaderValue(config.organizationId);
+    if (organizationId) {
+        headers["x-organization-id"] = organizationId;
+    }
+    return headers;
+}
 export function createClient(config) {
     const { baseUrl, serverId, env = "dev", getClientId } = config;
     /**
@@ -21,9 +42,7 @@ export function createClient(config) {
         const url = `${baseUrl}/api/live-query/subscribe?serverId=${encodeURIComponent(serverId)}&env=${encodeURIComponent(env)}`;
         const response = await fetch(url, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
+            headers: buildAuthHeaders(config),
             body: JSON.stringify({
                 connectionId,
                 resource: spec.resource,
@@ -52,8 +71,13 @@ export function createClient(config) {
      */
     async function unsubscribeLiveQuery(subscriptionId) {
         const url = `${baseUrl}/api/live-query/subscribe/${subscriptionId}?serverId=${encodeURIComponent(serverId)}&env=${encodeURIComponent(env)}`;
-        const response = await fetch(url, {
+        const connectionId = getClientId();
+        const deleteUrl = connectionId
+            ? `${url}&connectionId=${encodeURIComponent(connectionId)}`
+            : url;
+        const response = await fetch(deleteUrl, {
             method: "DELETE",
+            headers: buildAuthHeaders(config),
         });
         if (!response.ok && response.status !== 404) {
             const error = await response
@@ -72,9 +96,7 @@ export function createClient(config) {
         const url = `${baseUrl}/api/live-query/fetch?serverId=${encodeURIComponent(serverId)}&env=${encodeURIComponent(env)}`;
         const response = await fetch(url, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
+            headers: buildAuthHeaders(config),
             body: JSON.stringify({
                 resource: spec.resource,
                 filters: spec.filters,
@@ -106,9 +128,7 @@ export function createClient(config) {
         const url = `${baseUrl}/api/live-query/write?serverId=${encodeURIComponent(serverId)}&env=${encodeURIComponent(env)}`;
         const response = await fetch(url, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
+            headers: buildAuthHeaders(config),
             body: JSON.stringify({
                 connectionId,
                 resource: payload.resource,

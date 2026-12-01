@@ -7,6 +7,13 @@
  *
  * Config parametreleri factory'den gelir
  */
+function resolveHeaderValue(value) {
+    if (typeof value === "function") {
+        const resolved = value();
+        return resolved && resolved.trim() ? resolved.trim() : undefined;
+    }
+    return value && value.trim() ? value.trim() : undefined;
+}
 export function createConnection(config) {
     const { baseUrl, serverId, env = "dev" } = config;
     let eventSource = null;
@@ -30,9 +37,15 @@ export function createConnection(config) {
         if (eventSource) {
             eventSource.close();
         }
-        const url = `${baseUrl}/realtime?serverId=${encodeURIComponent(serverId)}&env=${encodeURIComponent(env)}`;
+        const url = new URL(`${baseUrl}/realtime`);
+        url.searchParams.set("serverId", serverId);
+        url.searchParams.set("env", env);
+        const authToken = resolveHeaderValue(config.authToken);
+        if (authToken) {
+            url.searchParams.set("token", authToken);
+        }
         connectPromise = new Promise((resolve, reject) => {
-            eventSource = new EventSource(url);
+            eventSource = new EventSource(url.toString());
             eventSource.onopen = () => {
                 console.log("[Live] SSE connection opened");
             };

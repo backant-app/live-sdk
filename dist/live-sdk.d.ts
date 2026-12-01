@@ -11,6 +11,8 @@ export interface LiveSDKConfig {
     baseUrl: string;
     serverId: string;
     env?: string;
+    authToken?: string | (() => string | null | undefined);
+    organizationId?: string | (() => string | null | undefined);
 }
 /**
  * InferResult - Seçilen field'lardan result type türetir
