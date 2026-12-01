@@ -1,32 +1,22 @@
-# @internal/live-sdk
+# @backant-app/live-sdk
 
-Type-safe, real-time query SDK for Live Query system.
+Type-safe, real-time Live Query SDK for Backant applications with optional application auth (`Bearer` token + `x-organization-id`) support.
 
-## Installation
+## Install
 
 ```bash
-npm install @internal/live-sdk
+npm install @backant-app/live-sdk
 ```
 
-Or via Git:
+## Quick Start
 
-```json
-{
-  "dependencies": {
-    "@internal/live-sdk": "git+ssh://git@github.com/frknrhn/live-sdk.git"
-  }
-}
-```
+```ts
+import { createLiveSDK } from "@backant-app/live-sdk";
 
-## Usage
-
-### 1. Define Your LiveModels Contract
-
-```typescript
 export type LiveModels = {
-  podcast: {
+  note: {
     fields: "id" | "title" | "status";
-    filters: { status?: "pending" | "completed" };
+    filters: { status?: "open" | "done" };
     orderBy: "createdAt" | "updatedAt";
     maxLimit: 50;
     __result: {
@@ -38,60 +28,29 @@ export type LiveModels = {
     };
   };
 };
-```
-
-### 2. Initialize SDK
-
-```typescript
-import { createLiveSDK } from "@internal/live-sdk";
 
 export const { defineQuery, useLive, useFetch, fetchQuery } =
   createLiveSDK<LiveModels>({
-    baseUrl: import.meta.env.VITE_API_URL,
+    baseUrl: "https://api.backant.app",
     serverId: "my-server",
-    env: "prod",
+    env: "dev",
+    // Optional: bridge directly from @backant-app/auth-sdk
+    // authToken: () => auth.getAccessToken(),
+    // organizationId: () => auth.getOrganizationId(),
   });
 ```
 
-### 3. Use in Components
+### Use in React Components
 
-```typescript
-const q = defineQuery("podcast", { status: "completed" })
+```tsx
+const q = defineQuery("note", { status: "open" })
   .fields(["id", "title"])
   .orderBy("createdAt", "desc")
   .limit(10);
 
 const { data, loading, error } = useLive(q);
-// data[0].id     → ✅ (fields'ta var)
-// data[0].title  → ✅ (fields'ta var)
-// data[0].status → ❌ Type error (fields'ta yok)
-```
-
-## API
-
-### `createLiveSDK<TModels>(config)`
-
-Creates a new SDK instance with the given configuration.
-
-**Config:**
-- `baseUrl: string` - Base URL for API
-- `serverId: string` - Server ID
-- `env?: string` - Environment (default: "dev")
-
-**Returns:**
-- `defineQuery` - Type-safe query builder
-- `useLive` - Real-time subscription hook
-- `useFetch` - One-shot fetch hook
-- `fetchQuery` - One-shot fetch function
-
-## Development
-
-```bash
-npm run build
-npm run clean
 ```
 
 ## License
 
-Private - Internal use only
-
+MIT
