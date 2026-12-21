@@ -12,7 +12,37 @@ export interface LiveSDKConfig {
     serverId: string;
     env?: string;
     authToken?: string | (() => string | null | undefined);
+    serviceKey?: string;
+    operatorToken?: string;
     organizationId?: string | (() => string | null | undefined);
+}
+export interface FlowRunWatchEvent {
+    type: string;
+    executionId: string;
+    status?: string;
+    snapshot?: any;
+    resolvedAssets?: Record<string, {
+        assetId: string;
+        url: string;
+        mimeType: string;
+        size: number;
+        filename?: string;
+    }>;
+    [key: string]: any;
+}
+export interface WatchFlowRunOptions {
+    resolveAssets?: boolean;
+    operatorToken?: string;
+    streamToken?: string;
+    keepOpen?: boolean;
+    onEvent?: (event: FlowRunWatchEvent) => void;
+    onWaiting?: (snapshot: any) => void;
+    onCompleted?: (snapshot: any) => void;
+    onError?: (error: Error) => void;
+}
+export interface FlowRunSubscription {
+    close: () => void;
+    waitForCompletion: () => Promise<any>;
 }
 /**
  * InferResult - Seçilen field'lardan result type türetir
@@ -82,6 +112,7 @@ export declare function createLiveSDK<TModels extends Record<string, {
         error: Error | null;
     };
     fetchQuery: <K extends keyof TModels, F extends readonly TModels[K]["fields"][] | null = null>(query: QueryBuilder<TModels, K, F, any>) => Promise<InferResult<TModels, K, F>[]>;
+    watchFlowRun: (runId: string, options?: WatchFlowRunOptions) => FlowRunSubscription;
 };
 export {};
 //# sourceMappingURL=live-sdk.d.ts.map

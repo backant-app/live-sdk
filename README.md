@@ -51,6 +51,26 @@ const q = defineQuery("note", { status: "open" })
 const { data, loading, error } = useLive(q);
 ```
 
+### Live Flow Run SSE (`watchFlowRun`)
+
+```ts
+import { watchFlowRun } from "@backant-app/live-sdk";
+
+const sub = watchFlowRun({
+  baseUrl: "https://api.backant.app",
+  serverId: "my-server",
+  env: "dev",
+  runId: "flow_123",
+  streamToken: "<streamToken-from-execute>",
+  resolveAssets: true,
+  onEvent: (event) => {
+    console.log(event.type, event.data);
+  },
+});
+
+// Later: sub.close();
+```
+
 ## License
 
 MIT

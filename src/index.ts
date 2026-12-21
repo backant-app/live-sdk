@@ -40,6 +40,11 @@
  */
 
 export { createLiveSDK } from "./live-sdk";
-export type { LiveSDKConfig } from "./live-sdk";
+export type {
+  LiveSDKConfig,
+  WatchFlowRunOptions,
+  FlowRunWatchEvent,
+  FlowRunSubscription,
+} from "./live-sdk";
 export type { QuerySpec, LiveMessage, LiveUpdatePayload, SubscribeResponse, FetchOnceResponse } from "./types";
 

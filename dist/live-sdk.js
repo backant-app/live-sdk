@@ -233,10 +233,145 @@ export function createLiveSDK(config) {
         const res = await client.fetchOnce(spec);
         return res.data || [];
     }
+    /**
+     * watchFlowRun - Header-capable fetch SSE watcher for Durable FlowRuns (Fix #5a)
+     * Streams real-time node completions, Human review pauses, and terminal `resolvedAssets`
+     * without native EventSource header limitations.
+     */
+    function watchFlowRun(runId, options = {}) {
+        const abortCtrl = new AbortController();
+        const envName = config.env || "dev";
+        const cleanBase = config.baseUrl.replace(/\/+$/, "");
+        const qs = new URLSearchParams();
+        if (options.resolveAssets !== false) {
+            qs.set("resolveAssets", "true");
+        }
+        if (options.keepOpen) {
+            qs.set("keepOpen", "true");
+        }
+        const opTok = options.operatorToken || config.operatorToken;
+        if (opTok) {
+            qs.set("operatorToken", opTok);
+        }
+        else if (options.streamToken) {
+            qs.set("streamToken", options.streamToken);
+        }
+        const url = `${cleanBase}/${encodeURIComponent(config.serverId)}/${encodeURIComponent(envName)}/flows/runs/${encodeURIComponent(runId)}/events?${qs.toString()}`;
+        const resolvedAuth = typeof config.authToken === "function"
+            ? config.authToken()
+            : config.authToken;
+        const headers = {
+            Accept: "text/event-stream",
+        };
+        if (resolvedAuth) {
+            headers.Authorization = `Bearer ${resolvedAuth}`;
+        }
+        if (config.serviceKey) {
+            headers["x-backant-service-key"] = config.serviceKey;
+        }
+        if (opTok) {
+            headers["x-backant-operator-token"] = opTok;
+        }
+        const completionPromise = (async () => {
+            const res = await fetch(url, {
+                method: "GET",
+                headers,
+                signal: abortCtrl.signal,
+            });
+            if (!res.ok || !res.body) {
+                const err = new Error(`FlowRun SSE failed (${res.status}): ${res.statusText}`);
+                options.onError?.(err);
+                throw err;
+            }
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let eventName = "message";
+            let latestSnapshot = null;
+            try {
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done)
+                        break;
+                    buffer += decoder.decode(value, { stream: true });
+                    let nl;
+                    while ((nl = buffer.indexOf("\n")) >= 0) {
+                        const line = buffer.slice(0, nl).trim();
+                        buffer = buffer.slice(nl + 1);
+                        if (!line || line.startsWith(":"))
+                            continue;
+                        if (line.startsWith("event:")) {
+                            eventName = line.slice(6).trim();
+                            continue;
+                        }
+                        if (line.startsWith("data:")) {
+                            try {
+                                const payload = JSON.parse(line.slice(5).trim());
+                                const snap = eventName === "run.snapshot"
+                                    ? payload
+                                    : payload?.snapshot || latestSnapshot;
+                                if (snap)
+                                    latestSnapshot = snap;
+                                const evObj = {
+                                    type: eventName,
+                                    executionId: runId,
+                                    ...(typeof payload === "object" ? payload : {}),
+                                };
+                                options.onEvent?.(evObj);
+                                if ((eventName === "run.waiting" ||
+                                    (eventName === "run.snapshot" &&
+                                        snap?.status === "waiting")) &&
+                                    snap) {
+                                    options.onWaiting?.(snap);
+                                }
+                                if ((eventName === "run.completed" ||
+                                    (eventName === "run.snapshot" &&
+                                        snap?.status === "completed")) &&
+                                    snap) {
+                                    options.onCompleted?.(snap);
+                                    if (!options.keepOpen) {
+                                        return snap;
+                                    }
+                                }
+                                if (eventName === "run.failed" ||
+                                    eventName === "run.cancelled" ||
+                                    (eventName === "run.snapshot" &&
+                                        (snap?.status === "failed" || snap?.status === "cancelled"))) {
+                                    const err = new Error(snap?.error || payload?.error || `Flow run ${snap?.status || "failed"}`);
+                                    options.onError?.(err);
+                                    if (!options.keepOpen) {
+                                        throw err;
+                                    }
+                                }
+                            }
+                            catch (parseOrTerminalErr) {
+                                if (parseOrTerminalErr instanceof Error &&
+                                    !parseOrTerminalErr.message.includes("JSON")) {
+                                    throw parseOrTerminalErr;
+                                }
+                            }
+                            eventName = "message";
+                        }
+                    }
+                }
+            }
+            finally {
+                reader.releaseLock();
+            }
+            return latestSnapshot;
+        })();
+        // Prevent unhandled rejection when caller uses callbacks rather than awaiting waitForCompletion()
+        completionPromise.catch(() => { });
+        return {
+            close: () => abortCtrl.abort(),
+            waitForCompletion: () => completionPromise,
+        };
+    }
     return {
         defineQuery,
         useLive,
         useFetch,
         fetchQuery,
+        watchFlowRun,
     };
 }
