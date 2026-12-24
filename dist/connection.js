@@ -4,6 +4,7 @@
  * Singleton SSE connection manager
  * - connect() idempotent
  * - Global message dispatcher
+ * - Reconnects by itself after the connection is lost (see scheduleReconnect)
  *
  * Config parametreleri factory'den gelir
  */
@@ -14,12 +15,37 @@ function resolveHeaderValue(value) {
     }
     return value && value.trim() ? value.trim() : undefined;
 }
+const RECONNECT_BASE_MS = 1000;
+const RECONNECT_MAX_MS = 30000;
+/** Exponential backoff with jitter, so clients do not all return at the same moment. */
+export function reconnectDelayMs(attempt, random = Math.random) {
+    const ceiling = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempt);
+    return Math.round(ceiling / 2 + random() * (ceiling / 2));
+}
 export function createConnection(config) {
     const { baseUrl, serverId, env = "dev" } = config;
     let eventSource = null;
     let clientId = null;
     let messageHandlers = new Set();
     let connectPromise = null;
+    let reconnectTimer = null;
+    let reconnectAttempt = 0;
+    /**
+     * EventSource retries dropped connections on its own, but gives up for good
+     * (readyState CLOSED) when a retry gets an HTTP error such as the 502 a proxy
+     * returns while the server restarts. Open a new one, with a fresh auth token,
+     * for as long as something is listening.
+     */
+    function scheduleReconnect() {
+        if (reconnectTimer || messageHandlers.size === 0)
+            return;
+        reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            if (messageHandlers.size === 0)
+                return;
+            connect().catch(() => { });
+        }, reconnectDelayMs(reconnectAttempt++));
+    }
     /**
      * Connect to SSE endpoint (idempotent)
      * Returns a Promise that resolves when clientId is received
@@ -33,6 +59,10 @@ export function createConnection(config) {
         if (connectPromise) {
             return connectPromise;
         }
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+        }
         // Close existing connection if any
         if (eventSource) {
             eventSource.close();
@@ -45,21 +75,30 @@ export function createConnection(config) {
             url.searchParams.set("token", authToken);
         }
         connectPromise = new Promise((resolve, reject) => {
-            eventSource = new EventSource(url.toString());
-            eventSource.onopen = () => {
+            const source = new EventSource(url.toString());
+            eventSource = source;
+            source.onopen = () => {
                 console.log("[Live] SSE connection opened");
             };
-            eventSource.onerror = (error) => {
-                console.error("[Live] SSE connection error:", error);
+            source.onerror = () => {
+                if (eventSource !== source)
+                    return;
+                const closed = source.readyState === EventSource.CLOSED;
+                console.warn("[Live] SSE connection lost, reconnecting");
+                // Subscriptions belong to the lost connection; "connected" brings a new id.
+                clientId = null;
                 connectPromise = null;
-                reject(error);
+                reject(new Error("Live connection failed"));
+                if (closed)
+                    scheduleReconnect();
             };
-            eventSource.onmessage = (event) => {
+            source.onmessage = (event) => {
                 try {
                     const data = JSON.parse(event.data);
                     // Handle connected event
                     if (data.type === "connected") {
                         clientId = data.clientId;
+                        reconnectAttempt = 0;
                         console.log("[Live] Connected, clientId:", clientId);
                         connectPromise = null;
                         resolve();

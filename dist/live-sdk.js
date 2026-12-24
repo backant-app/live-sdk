@@ -137,9 +137,40 @@ export function createLiveSDK(config) {
                 setInitialLoading(false);
             }
             setError(null);
+            let latestSubscribe = 0;
+            const fail = (e) => {
+                setError(e);
+                setInitialLoading(false);
+                setIsUpdating(false);
+            };
+            // Runs for the first connection and again for every new one, because the
+            // server drops a connection's subscriptions when that connection ends.
+            const subscribe = async () => {
+                const current = ++latestSubscribe;
+                try {
+                    const res = await client.subscribeLiveQuery(spec);
+                    if (!mounted || current !== latestSubscribe) {
+                        client.unsubscribeLiveQuery(res.subscriptionId).catch(() => { });
+                        return;
+                    }
+                    subscriptionId = res.subscriptionId;
+                    setData(res.data || []);
+                    setError(null);
+                    setInitialLoading(false);
+                    setIsUpdating(false);
+                }
+                catch (e) {
+                    if (mounted && current === latestSubscribe)
+                        fail(e);
+                }
+            };
             const handleMessage = (event) => {
                 try {
                     const msg = JSON.parse(event.data);
+                    if (msg.type === "connected") {
+                        void subscribe();
+                        return;
+                    }
                     if (msg.type === "live-query.update" &&
                         msg.payload.subscriptionId === subscriptionId) {
                         if (mounted) {
@@ -152,26 +183,17 @@ export function createLiveSDK(config) {
                 catch { }
             };
             connection.addMessageHandler(handleMessage);
-            // Lazy connection: connect() is called here
-            (async () => {
-                try {
-                    await connection.connect();
-                    const res = await client.subscribeLiveQuery(spec);
-                    if (mounted) {
-                        subscriptionId = res.subscriptionId;
-                        setData(res.data || []);
-                        setInitialLoading(false);
-                        setIsUpdating(false);
-                    }
-                }
-                catch (e) {
-                    if (mounted) {
-                        setError(e);
-                        setInitialLoading(false);
-                        setIsUpdating(false);
-                    }
-                }
-            })();
+            // Lazy connection: an open connection is used right away, otherwise the
+            // "connected" message triggers the subscribe.
+            if (connection.getClientId()) {
+                void subscribe();
+            }
+            else {
+                connection.connect().catch((e) => {
+                    if (mounted)
+                        fail(e);
+                });
+            }
             return () => {
                 mounted = false;
                 connection.removeMessageHandler(handleMessage);

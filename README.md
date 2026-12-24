@@ -51,6 +51,8 @@ const q = defineQuery("note", { status: "open" })
 const { data, loading, error } = useLive(q);
 ```
 
+If the connection drops, for example while the server restarts, `useLive` reconnects and subscribes again by itself. The last data stays on screen in the meantime. `watchFlowRun` does not reconnect; call it again if its stream ends early.
+
 ### Live Flow Run SSE (`watchFlowRun`)
 
 ```ts

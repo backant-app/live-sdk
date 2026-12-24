@@ -4,6 +4,12 @@ All notable changes to `@backant-app/live-sdk` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `useLive` recovers by itself after the server restarts. The connection is reopened (with a fresh auth token and growing delays) when the browser gives up on it, and every live query is subscribed again on the new connection. Previously data silently stopped updating until the page was refreshed.
+- A failed connection now surfaces in `useLive().error` as an `Error` with a message, and clears once the connection is back.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
