@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [0.1.1] - 2026-12-24
 
 ### Changed
-- Releases are published by GitHub Actions on every `v*` tag, with OIDC Trusted Publishing.
+- Releases are published by GitHub Actions on every `v*` tag.
 
 ### Fixed
 - `useLive` recovers by itself after the server restarts. The connection is reopened (with a fresh auth token and growing delays) when the browser gives up on it, and every live query is subscribed again on the new connection. Previously data silently stopped updating until the page was refreshed.
